@@ -21,6 +21,16 @@ def require_service(module: str):
     return service
 
 
+@router.get("/ledger/batches")
+def batch_ledger(material: str | None = Query(default=None)) -> dict[str, Any]:
+    """同批台账核对：确认入量、真实退量、仍有效占量与各回执明细。
+
+    必须注册在 ``/{module}/{entry_id}`` 之前，避免 ``ledger`` 被当成 entry_id。
+    材料进场页与余料退场页共用这一份口径。
+    """
+    return require_service("material_out").batch_ledger(material=material)
+
+
 @router.get("/{module}", response_model=PageResult[dict])
 def list_entries(
     module: str,
@@ -94,5 +104,13 @@ def create_entry(module: str, payload: EntryPayload) -> ActionResult:
 @router.post("/{module}/{entry_id}/actions", response_model=ActionResult)
 def run_action(module: str, entry_id: int, payload: ActionPayload) -> ActionResult:
     service = require_service(module)
-    entry, message = service.run_action(entry_id, payload.action.strip())
+    values = dict(payload.values or {})
+    # 顶层 qty/quantity 合并进 values，业务服务统一从 values 取参。
+    if payload.qty is not None and not any(k in values for k in ("数量", "qty", "袋数")):
+        values["qty"] = payload.qty
+    if payload.quantity is not None and not any(k in values for k in ("数量", "quantity", "袋数")):
+        values["quantity"] = payload.quantity
+    entry, message = service.run_action(
+        entry_id, payload.action.strip(), values
+    )
     return ActionResult(ok=entry is not None, message=message, entry=entry)

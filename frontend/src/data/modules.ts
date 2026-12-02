@@ -1,4 +1,38 @@
-import type { ModuleMeta } from './types'
+import type { ActionFormSpec, ModuleMeta } from './types'
+
+// 实装类动作的弹窗表单（「实装」与「实装装车」两个按钮共用）。
+const loadForm: ActionFormSpec = {
+  title: "实装装车（装车结果可暂扣，待司机签字）",
+  fields: [
+    { key: "数量", label: "本次实装袋数", type: "number", defaultFrom: "remaining", required: true },
+    { key: "车号", label: "车号 / 车牌", type: "text", placeholder: "如：前车·豫A0007" },
+    { key: "司机", label: "司机姓名（签字前可留空）", type: "text", placeholder: "司机装车签字稍后返回" },
+    { key: "备注", label: "备注", type: "textarea", placeholder: "如：装车点先实际办完该载货" },
+  ],
+}
+const countSignForm: ActionFormSpec = {
+  title: "仓管清点并签退待装区袋数（签退后释出占量）",
+  fields: [
+    { key: "数量", label: "清点签退袋数", type: "number", defaultFrom: "staged", required: true },
+    { key: "仓管", label: "仓管 / 清点人", type: "text", default: "仓管", required: true },
+    { key: "备注", label: "清点说明", type: "textarea", placeholder: "如：待装区两袋清点无误并签退" },
+  ],
+}
+const cancelRemainderForm: ActionFormSpec = {
+  title: "送出撤销未装余量请求（清点签退前占量仍有效）",
+  fields: [
+    { key: "数量", label: "撤销余量袋数", type: "number", defaultFrom: "remaining", required: true },
+    { key: "申请人", label: "申请人", type: "text", default: "库管", required: true },
+    { key: "原因", label: "撤销原因", type: "textarea", default: "库管申请撤销该笔未装余量" },
+  ],
+}
+const driverSignForm: ActionFormSpec = {
+  title: "登记司机装车签字（解除装车结果暂扣）",
+  fields: [
+    { key: "签字人", label: "司机 / 签字人", type: "text", default: "司机", required: true },
+    { key: "备注", label: "备注", type: "textarea", placeholder: "签字单编号等（可选）" },
+  ],
+}
 
 // 工作台从此处读取各模块的字段、状态和可执行操作。
 export const MODULES: ModuleMeta[] = [
@@ -150,12 +184,20 @@ export const MODULES: ModuleMeta[] = [
     key: "material_out",
     name: "余料退场",
     entity: "余料退场",
-    desc: "材料员在余料退场中核对材料名称与退场数量，由负责人执行确认退场。",
+    desc: "材料员按同批材料办理余料退场：提交确认开出退场占量回执，凭回执实装装车、登记签字、清点签退释出余量；占量不等于已退完，已装袋数不随撤单回库。",
     fields: ["材料名称", "退场数量", "退场原因", "退场日期", "登记编号", "负责人", "附注"],
+    extraColumns: ["回执编号", "批次", "实装数量", "签退释出数量", "占量余额", "待装留存", "占量阶段"],
     statuses: ["草稿", "待确认", "已确认", "已撤回"],
-    actions: ["确认退场", "提交确认", "撤回记录"],
+    actions: ["提交确认", "实装", "实装装车", "装车签字", "清点签退", "撤余量", "继续原号", "恢复回执", "确认退场", "撤回记录"],
+    actionTargets: {"提交确认": "待确认", "确认退场": "已确认", "撤回记录": "已撤回"},
+    actionForms: {
+      "实装": loadForm,
+      "实装装车": loadForm,
+      "清点签退": countSignForm,
+      "撤余量": cancelRemainderForm,
+      "装车签字": driverSignForm,
+    },
     hold: null,
-    actionTargets: {"确认退场": "已确认", "提交确认": "待确认", "撤回记录": "已撤回"},
     metrics: ["退场记录总数", "待确认退场", "已确认退场"],
   },
   {

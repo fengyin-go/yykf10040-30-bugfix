@@ -29,3 +29,8 @@ class EntryPayload(BaseModel):
 class ActionPayload(BaseModel):
     action: str
     remark: str | None = None
+    # 动作附带的业务参数（如实装袋数、车号、仓管、签字人等），由领域服务解释。
+    values: dict[str, Any] = Field(default_factory=dict)
+    # 兼容直接在动作体顶层带 qty / quantity 的调用方。
+    qty: int | None = None
+    quantity: int | None = None
